@@ -7,6 +7,11 @@ import {
   createDefaultParty,
   TrailingCursorEngine,
 } from './partyCursorEngine';
+import {
+  createDefaultDisplayTopology,
+  createSampleProcessTargets,
+  KirbySpatialDualityArbiter,
+} from './spatialDualityEngine';
 
 export interface TestCaseResult {
   id: string;
@@ -190,6 +195,85 @@ export function runBehavioralVerificationSuite(): TestCaseResult[] {
           `Expected follower to rejoin formation, state=${scoutEnd.state}`
         );
         return 'Back follower peeled off -> ran 1.0s activity -> rejoined formation';
+      },
+    },
+    {
+      id: 'duality-null-grab',
+      suite: 'KirbySpatialDualityArbiterTest',
+      name: '[KIRBY_NULL_UNBOUND_GRAB] inhales void/offscreen orphans onto PRIMARY without touching DEV_BOX',
+      run: () => {
+        const vp = { width: 1080, height: 720 };
+        const arbiter = new KirbySpatialDualityArbiter(
+          createDefaultDisplayTopology(vp),
+          createSampleProcessTargets()
+        );
+        const devBefore = arbiter.getWindow('0x5A0194')!;
+        const rescued = arbiter.grabAllNullWindows();
+        assert(rescued.length === 1 && rescued[0].handle === '0x9F0042', 'Expected 1 NULL orphan rescued');
+        const voidAfter = arbiter.getWindow('0x9F0042')!;
+        const devAfter = arbiter.getWindow('0x5A0194')!;
+        assert(
+          arbiter.classifyBounds(voidAfter.originBounds).role === 'PRIMARY',
+          'Rescued orphan must now reside on PRIMARY'
+        );
+        assert(
+          devAfter.originBounds.x === devBefore.originBounds.x &&
+            devAfter.originBounds.y === devBefore.originBounds.y,
+          'DEV_BOX origin coordinates must remain untouched'
+        );
+        return `Rescued 0x9F0042 to (${voidAfter.originBounds.x}, ${voidAfter.originBounds.y}); DEV_BOX frozen at x=${devAfter.originBounds.x}`;
+      },
+    },
+    {
+      id: 'duality-devbox-mirror-intercept',
+      suite: 'KirbySpatialDualityArbiterTest',
+      name: '[KIRBY_DEV_ORGANIZATIONAL_BOX_MIRROR] blocks unforced Snatch & casts non-intrusive mirror',
+      run: () => {
+        const vp = { width: 1080, height: 720 };
+        const arbiter = new KirbySpatialDualityArbiter(
+          createDefaultDisplayTopology(vp),
+          createSampleProcessTargets()
+        );
+        const blocked = arbiter.snatchWindow('0x5A0194', false);
+        assert(
+          !blocked.allowed && blocked.intercepted && blocked.directive === '[SAFETY INTERCEPT]',
+          'Unforced Snatch on DEV_BOX must trigger [SAFETY INTERCEPT]'
+        );
+        assert(blocked.originBoundsAfter.x === -1928, 'DEV_BOX origin x must remain -1928');
+
+        const mirror = arbiter.castDevBoxMirror('0x5A0194');
+        assert(
+          mirror.frozenOriginBounds.x === -1928 && mirror.interactiveForwarding,
+          'Mirror session must preserve frozen origin bounds and enable interactive forwarding'
+        );
+        assert(
+          arbiter.classifyBounds(mirror.projectedPrimaryBounds).role === 'PRIMARY',
+          'Mirrored surface must project inside PRIMARY human-input viewport'
+        );
+        return `Intercepted unforced Snatch; cast ${mirror.mirrorTokenId} -> PRIMARY (${mirror.projectedPrimaryBounds.x}, ${mirror.projectedPrimaryBounds.y})`;
+      },
+    },
+    {
+      id: 'duality-spit-rollback',
+      suite: 'KirbySpatialDualityArbiterTest',
+      name: 'spitAll restores grabbed/force-snatched windows to original coordinates & releases mirrors',
+      run: () => {
+        const vp = { width: 1080, height: 720 };
+        const arbiter = new KirbySpatialDualityArbiter(
+          createDefaultDisplayTopology(vp),
+          createSampleProcessTargets()
+        );
+        arbiter.grabAllNullWindows();
+        arbiter.castDevBoxMirror('0x110584');
+        const forced = arbiter.snatchWindow('0x5A0194', true);
+        assert(forced.allowed && !forced.intercepted, 'Force snatch override must succeed');
+
+        const summary = arbiter.spitAll();
+        assert(summary.restoredWindowCount === 2, `Expected 2 restored windows, got ${summary.restoredWindowCount}`);
+        assert(summary.releasedMirrorCount === 1, `Expected 1 released mirror, got ${summary.releasedMirrorCount}`);
+        assert(arbiter.getWindow('0x9F0042')!.originBounds.x === -4800, 'Void orphan restored to -4800');
+        assert(arbiter.getWindow('0x5A0194')!.originBounds.x === -1928, 'DEV_BOX window restored to -1928');
+        return `Spit restored ${summary.restoredWindowCount} windows and released ${summary.releasedMirrorCount} mirror`;
       },
     },
   ];
