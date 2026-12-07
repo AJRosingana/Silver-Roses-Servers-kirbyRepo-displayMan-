@@ -828,4 +828,214 @@ class IsolatedDisplayHost(
 }
 `,
   },
+  {
+    path: 'secondary-display-ux/src/main/kotlin/com/secondarydisplay/ux/core/display/KirbySpatialDualityArbiter.kt',
+    module: 'library',
+    language: 'kotlin',
+    summary: 'REL-13 Kirby Spatial Duality Protocol: [KIRBY_NULL_UNBOUND_GRAB] void orphan relocation vs [KIRBY_DEV_ORGANIZATIONAL_BOX_MIRROR] non-intrusive Dev-Box mirroring & [SAFETY INTERCEPT].',
+    content: `package com.secondarydisplay.ux.core.display
+
+import com.secondarydisplay.ux.core.model.DisplayBounds
+import com.secondarydisplay.ux.core.model.ViewportSize
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * Kirby Spatial Duality Protocol (REL-13: "Ducks-in-a-Row Dev Boxes vs. Null-Space Grabs").
+ *
+ * 1. [KirbyDisplayRole.NULL] (Void / Phantom Coordinates outside all mapped displays):
+ *    Presumes zero pipeline breakage -> relocates origin directly onto PRIMARY
+ *    ([KirbyDualityDirective.KIRBY_NULL_UNBOUND_GRAB]).
+ * 2. [KirbyDisplayRole.DEV_BOX] (Secondary monitors, dummy plugs, touchless staging displays):
+ *    Presumes developer organizational box keeping throughput pipelines aligned -> blocks unforced
+ *    Snatch with [SAFETY INTERCEPT], freezes origin bounds intact, and casts an interactive mirror
+ *    onto PRIMARY ([KirbyDualityDirective.KIRBY_DEV_ORGANIZATIONAL_BOX_MIRROR]).
+ */
+enum class KirbyDisplayRole {
+    PRIMARY,
+    DEV_BOX,
+    NULL
+}
+
+enum class KirbyDualityDirective(val tag: String) {
+    KIRBY_USER_FACING_NATIVE("[KIRBY_USER_FACING_NATIVE]"),
+    KIRBY_NULL_UNBOUND_GRAB("[KIRBY_NULL_UNBOUND_GRAB]"),
+    KIRBY_DEV_ORGANIZATIONAL_BOX_MIRROR("[KIRBY_DEV_ORGANIZATIONAL_BOX_MIRROR]")
+}
+
+data class SpatialDisplayDescriptor(
+    val id: String,
+    val deviceName: String,
+    val bounds: DisplayBounds,
+    val hasHumanInputDriver: Boolean,
+    val role: KirbyDisplayRole
+)
+
+data class ProcessWindowTarget(
+    val handle: String,
+    val pid: Int,
+    val processName: String,
+    val title: String,
+    val originBounds: DisplayBounds
+)
+
+data class MirroredCastSession(
+    val mirrorTokenId: String,
+    val sourceHandle: String,
+    val title: String,
+    val frozenOriginBounds: DisplayBounds,
+    val projectedPrimaryBounds: DisplayBounds,
+    val interactiveForwarding: Boolean = true
+)
+
+data class SnatchResolution(
+    val allowed: Boolean,
+    val intercepted: Boolean,
+    val directiveTag: String,
+    val originBoundsAfter: DisplayBounds,
+    val message: String
+)
+
+class KirbySpatialDualityArbiter(
+    private var displays: List<SpatialDisplayDescriptor>,
+    initialTargets: List<ProcessWindowTarget> = emptyList(),
+    private val calculator: DisplayBoundsCalculator = DisplayBoundsCalculator()
+) {
+    private val windows = LinkedHashMap<String, ProcessWindowTarget>()
+    private val preGrabOrigins = LinkedHashMap<String, DisplayBounds>()
+    private val activeMirrors = LinkedHashMap<String, MirroredCastSession>()
+    private var mirrorCounter = 1
+
+    init {
+        initialTargets.forEach { registerWindow(it) }
+    }
+
+    fun registerWindow(target: ProcessWindowTarget) {
+        windows[target.handle] = target
+    }
+
+    fun getWindow(handle: String): ProcessWindowTarget? = windows[handle]
+
+    fun getActiveMirrors(): List<MirroredCastSession> = activeMirrors.values.toList()
+
+    fun classifyBounds(bounds: DisplayBounds): Pair<KirbyDisplayRole, KirbyDualityDirective> {
+        val onPrimary = displays.any { it.role == KirbyDisplayRole.PRIMARY && overlaps(bounds, it.bounds) }
+        if (onPrimary) {
+            return KirbyDisplayRole.PRIMARY to KirbyDualityDirective.KIRBY_USER_FACING_NATIVE
+        }
+        val onDevBox = displays.any { it.role == KirbyDisplayRole.DEV_BOX && overlaps(bounds, it.bounds) }
+        if (onDevBox) {
+            return KirbyDisplayRole.DEV_BOX to KirbyDualityDirective.KIRBY_DEV_ORGANIZATIONAL_BOX_MIRROR
+        }
+        return KirbyDisplayRole.NULL to KirbyDualityDirective.KIRBY_NULL_UNBOUND_GRAB
+    }
+
+    fun grabAllNullWindows(): List<ProcessWindowTarget> {
+        val vp = primaryViewport()
+        val rescued = mutableListOf<ProcessWindowTarget>()
+        for ((handle, win) in windows.entries.toList()) {
+            val (role, _) = classifyBounds(win.originBounds)
+            if (role != KirbyDisplayRole.NULL) continue
+            preGrabOrigins.putIfAbsent(handle, win.originBounds)
+            val centered = calculator.clampOnScreen(
+                DisplayBounds(
+                    x = (vp.width - win.originBounds.width) / 2f,
+                    y = (vp.height - win.originBounds.height) / 2f,
+                    width = win.originBounds.width,
+                    height = win.originBounds.height
+                ),
+                vp
+            )
+            val updated = win.copy(originBounds = centered)
+            windows[handle] = updated
+            rescued += updated
+        }
+        return rescued
+    }
+
+    fun castDevBoxMirror(handle: String): MirroredCastSession {
+        val win = requireNotNull(windows[handle]) { "Unknown window handle: $handle" }
+        activeMirrors[handle]?.let { return it }
+
+        val vp = primaryViewport()
+        val projected = calculator.clampOnScreen(
+            DisplayBounds(
+                x = vp.width - min(win.originBounds.width, 360f) - 24f,
+                y = 56f,
+                width = win.originBounds.width,
+                height = win.originBounds.height
+            ),
+            vp
+        )
+        val token = "dwm-mirror-" + mirrorCounter++.toString().padStart(3, '0')
+        return MirroredCastSession(
+            mirrorTokenId = token,
+            sourceHandle = win.handle,
+            title = win.title,
+            frozenOriginBounds = win.originBounds,
+            projectedPrimaryBounds = projected,
+            interactiveForwarding = true
+        ).also { activeMirrors[handle] = it }
+    }
+
+    fun snatchWindow(handle: String, force: Boolean = false): SnatchResolution {
+        val win = requireNotNull(windows[handle]) { "Unknown window handle: $handle" }
+        val (role, directive) = classifyBounds(win.originBounds)
+        if (role == KirbyDisplayRole.DEV_BOX && !force) {
+            return SnatchResolution(
+                allowed = false,
+                intercepted = true,
+                directiveTag = "[SAFETY INTERCEPT]",
+                originBoundsAfter = win.originBounds,
+                message = "[SAFETY INTERCEPT] Refused to relocate DEV_BOX window \${win.handle}; use castDevBoxMirror or force=true."
+            )
+        }
+        val vp = primaryViewport()
+        preGrabOrigins.putIfAbsent(handle, win.originBounds)
+        val relocated = calculator.clampOnScreen(
+            DisplayBounds(
+                x = (vp.width - win.originBounds.width) / 2f,
+                y = (vp.height - win.originBounds.height) / 2f,
+                width = win.originBounds.width,
+                height = win.originBounds.height
+            ),
+            vp
+        )
+        windows[handle] = win.copy(originBounds = relocated)
+        activeMirrors.remove(handle)
+        return SnatchResolution(
+            allowed = true,
+            intercepted = false,
+            directiveTag = directive.tag,
+            originBoundsAfter = relocated,
+            message = "\${directive.tag} Relocated \${win.handle} onto PRIMARY."
+        )
+    }
+
+    fun spitAll(): Pair<Int, Int> {
+        var restored = 0
+        for ((handle, orig) in preGrabOrigins) {
+            val cur = windows[handle] ?: continue
+            windows[handle] = cur.copy(originBounds = orig)
+            restored++
+        }
+        preGrabOrigins.clear()
+        val mirrorsReleased = activeMirrors.size
+        activeMirrors.clear()
+        return restored to mirrorsReleased
+    }
+
+    private fun primaryViewport(): ViewportSize {
+        val p = displays.firstOrNull { it.role == KirbyDisplayRole.PRIMARY }
+        return if (p != null) ViewportSize(p.bounds.width, p.bounds.height) else ViewportSize(1080f, 1920f)
+    }
+
+    private fun overlaps(a: DisplayBounds, b: DisplayBounds): Boolean {
+        val overlapW = min(a.right, b.right) - max(a.x, b.x)
+        val overlapH = min(a.bottom, b.bottom) - max(a.y, b.y)
+        return overlapW >= 24f && overlapH >= 24f
+    }
+}
+`,
+  },
 ];
