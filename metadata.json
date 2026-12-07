@@ -1,0 +1,6 @@
+{
+  "name": "SecondaryDisplay UX",
+  "description": "Interactive simulator and standalone Android Kotlin library for simulated secondary display UX, ride-in transitions, interactive surfaces, and trailing cursor party formations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
