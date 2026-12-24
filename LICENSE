@@ -1,0 +1,29 @@
+LICENSE
+
+Copyright (c) 2026 A.J. Rosingana (AJRosingana). All Rights Reserved except as expressly granted below.
+
+This LICENSE governs all legal rights in this repository and its contents, including source code, assets, schemas, datasets, documentation, and related materials (collectively, the "Work"). No other document, statement, or course of dealing grants rights in the Work.
+
+1. Non-Commercial Personal & Evaluation Grant
+
+Subject to the conditions of this LICENSE, A.J. Rosingana (AJRosingana) grants a limited, revocable, non-exclusive, non-transferable permission to view, run, study, and experiment with the Work strictly for personal, educational, and non-commercial purposes, provided that all copyright notices and attribution to A.J. Rosingana (AJRosingana) remain intact.
+
+This grant does not include any right to sublicense, sell, rent, lease, or otherwise transfer the Work, or to use the Work for any commercial purpose. The grant may be revoked by A.J. Rosingana at any time, including upon breach of this LICENSE.
+
+2. Commercial & AI/ML Restrictions
+
+Without a separate signed written commercial license agreement from A.J. Rosingana, the following are expressly prohibited:
+
+(a) any direct or indirect commercial use, monetization, SaaS or hosted offering, or commercial derivative products or services based on the Work; and
+
+(b) scraping, ingesting, or using the code, assets, schemas, or datasets of the Work for AI/ML model training, fine-tuning, or commercial dataset compilation.
+
+Payment of any fee, tithe, royalty, or other consideration, and any public or private statement of intent, does not itself authorize commercial use. Commercial rights exist only under a separate signed written commercial license agreement from A.J. Rosingana.
+
+3. No Warranty & Limitation of Liability
+
+THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE, AND NONINFRINGEMENT. IN NO EVENT SHALL A.J. ROSINGANA (AJROSINGANA) BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM, OUT OF, OR IN CONNECTION WITH THE WORK OR THE USE OR OTHER DEALINGS IN THE WORK.
+
+4. Precedence
+
+This LICENSE governs all legal rights in the Work and supersedes any conflicting interpretation of TERMS_OF_SERVICE.md. TERMS_OF_SERVICE.md states the author's ethos, expectations, and commercial-licensing philosophy. It does not grant rights beyond this LICENSE. If any provision of TERMS_OF_SERVICE.md conflicts with this LICENSE, this LICENSE controls.
