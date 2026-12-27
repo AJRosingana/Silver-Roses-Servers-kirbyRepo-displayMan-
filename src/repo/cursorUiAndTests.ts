@@ -1108,4 +1108,80 @@ class TrailingCursorEngineTest {
 }
 `,
   },
+  {
+    path: 'secondary-display-ux/src/test/kotlin/com/secondarydisplay/ux/core/display/KirbySpatialDualityArbiterTest.kt',
+    module: 'tests',
+    language: 'kotlin',
+    summary: 'JUnit 4 unit tests verifying REL-13 Kirby Spatial Duality Protocol ([KIRBY_NULL_UNBOUND_GRAB] vs [KIRBY_DEV_ORGANIZATIONAL_BOX_MIRROR], [SAFETY INTERCEPT], and Spit rollback).',
+    content: `package com.secondarydisplay.ux.core.display
+
+import com.secondarydisplay.ux.core.model.DisplayBounds
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class KirbySpatialDualityArbiterTest {
+
+    private fun buildArbiter(): KirbySpatialDualityArbiter {
+        val displays = listOf(
+            SpatialDisplayDescriptor(
+                id = "DISPLAY2",
+                deviceName = "\\\\\\\\.\\\\DISPLAY2",
+                bounds = DisplayBounds(0f, 0f, 1080f, 1920f),
+                hasHumanInputDriver = true,
+                role = KirbyDisplayRole.PRIMARY
+            ),
+            SpatialDisplayDescriptor(
+                id = "DISPLAY1",
+                deviceName = "\\\\\\\\.\\\\DISPLAY1",
+                bounds = DisplayBounds(-1920f, 748f, 1920f, 1080f),
+                hasHumanInputDriver = false,
+                role = KirbyDisplayRole.DEV_BOX
+            )
+        )
+        val targets = listOf(
+            ProcessWindowTarget("0x5A0194", 16916, "chrome.exe", "Google Antigravity Auth", DisplayBounds(-1928f, 740f, 420f, 280f)),
+            ProcessWindowTarget("0x9F0042", 31020, "modal_host.exe", "Orphaned Void Modal", DisplayBounds(-4800f, -2400f, 320f, 220f))
+        )
+        return KirbySpatialDualityArbiter(displays, targets)
+    }
+
+    @Test
+    fun grabAllNullWindowsRelocatesVoidOrphansWithoutTouchingDevBox() {
+        val arbiter = buildArbiter()
+        val rescued = arbiter.grabAllNullWindows()
+        assertEquals(1, rescued.size)
+        assertEquals("0x9F0042", rescued.first().handle)
+        assertEquals(KirbyDisplayRole.PRIMARY, arbiter.classifyBounds(rescued.first().originBounds).first)
+        assertEquals(-1928f, arbiter.getWindow("0x5A0194")!!.originBounds.x, 0.01f)
+    }
+
+    @Test
+    fun devBoxBlocksUnforcedSnatchWithSafetyInterceptAndCastsMirror() {
+        val arbiter = buildArbiter()
+        val blocked = arbiter.snatchWindow("0x5A0194", force = false)
+        assertFalse(blocked.allowed)
+        assertTrue(blocked.intercepted)
+        assertEquals("[SAFETY INTERCEPT]", blocked.directiveTag)
+
+        val mirror = arbiter.castDevBoxMirror("0x5A0194")
+        assertEquals(-1928f, mirror.frozenOriginBounds.x, 0.01f)
+        assertTrue(mirror.interactiveForwarding)
+        assertEquals(KirbyDisplayRole.PRIMARY, arbiter.classifyBounds(mirror.projectedPrimaryBounds).first)
+    }
+
+    @Test
+    fun spitAllRestoresOriginalCoordinatesAndReleasesMirrors() {
+        val arbiter = buildArbiter()
+        arbiter.grabAllNullWindows()
+        arbiter.castDevBoxMirror("0x5A0194")
+        val (restoredCount, releasedMirrors) = arbiter.spitAll()
+        assertEquals(1, restoredCount)
+        assertEquals(1, releasedMirrors)
+        assertEquals(-4800f, arbiter.getWindow("0x9F0042")!!.originBounds.x, 0.01f)
+    }
+}
+`,
+  },
 ];

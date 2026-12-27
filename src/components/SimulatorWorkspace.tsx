@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Copy,
   Eraser,
   PenTool,
   Play,
   RotateCcw,
+  ShieldAlert,
   StickyNote,
   Trash2,
   Users,
@@ -22,6 +24,13 @@ import {
   TrailingCursorEngine,
   Vec2,
 } from '../engine/partyCursorEngine';
+import {
+  createDefaultDisplayTopology,
+  createSampleProcessTargets,
+  KirbySpatialDualityArbiter,
+  MirroredCastSession,
+  SpatialAuditEntry,
+} from '../engine/spatialDualityEngine';
 import { KirbyCompanion } from './KirbyCompanion';
 import { CanvasToolMode, SecondaryDisplayWindow } from './SecondaryDisplayWindow';
 
@@ -36,12 +45,18 @@ export const SimulatorWorkspace: React.FC = () => {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<SimulatedDisplayController | null>(null);
   const partyEngineRef = useRef<TrailingCursorEngine | null>(null);
+  const spatialArbiterRef = useRef<KirbySpatialDualityArbiter | null>(null);
   const rideInTimersRef = useRef<number[]>([]);
 
   const [viewport, setViewport] = useState({ width: 920, height: 610 });
   const [snapshot, setSnapshot] = useState<DisplaySnapshot | null>(null);
   const [zones, setZones] = useState<ActivityZone[]>(() => createDefaultZones(920, 610));
   const [followers, setFollowers] = useState<PartyFollower[]>([]);
+  const [auditEntries, setAuditEntries] = useState<SpatialAuditEntry[]>([]);
+  const [activeMirrors, setActiveMirrors] = useState<MirroredCastSession[]>([]);
+  const [dualityNotice, setDualityNotice] = useState<string>(
+    'Scan ready: 1 NULL orphan + 2 DEV_BOX pipelines detected'
+  );
 
   // Kirby companion position on primary screen
   const [kirbyPos, setKirbyPos] = useState<Vec2>({ x: 340, y: 310 });
@@ -114,6 +129,14 @@ export const SimulatorWorkspace: React.FC = () => {
     partyEngineRef.current = engine;
     setFollowers([...engine.getFollowers()]);
 
+    const arbiter = new KirbySpatialDualityArbiter(
+      createDefaultDisplayTopology({ width, height }),
+      createSampleProcessTargets()
+    );
+    spatialArbiterRef.current = arbiter;
+    setAuditEntries(arbiter.scanAll());
+    setActiveMirrors(arbiter.getActiveMirrors());
+
     return () => {
       rideInTimersRef.current.forEach((id) => window.clearTimeout(id));
     };
@@ -131,6 +154,7 @@ export const SimulatorWorkspace: React.FC = () => {
       const nextZones = createDefaultZones(nextVp.width, nextVp.height);
       setZones(nextZones);
       partyEngineRef.current?.setZones(nextZones);
+      spatialArbiterRef.current?.updatePrimaryViewport(nextVp);
       if (controllerRef.current) {
         setSnapshot(controllerRef.current.updateViewport(nextVp));
       }
@@ -648,6 +672,106 @@ export const SimulatorWorkspace: React.FC = () => {
               </button>
             </div>
           </section>
+
+          <hr className="border-slate-200" />
+
+          {/* Section 5: Kirby Spatial Duality Protocol (REL-13) */}
+          <section className="space-y-2.5">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900">
+                Kirby Spatial Duality (REL-13)
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Inhale NULL-space orphans directly; freeze DEV_BOX origins &amp; cast non-intrusive live mirrors.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const arbiter = spatialArbiterRef.current;
+                  if (!arbiter) return;
+                  const rescued = arbiter.grabAllNullWindows();
+                  setAuditEntries(arbiter.scanAll());
+                  setDualityNotice(
+                    rescued.length > 0
+                      ? `[KIRBY_NULL_UNBOUND_GRAB] Inhaled ${rescued[0].handle} onto PRIMARY`
+                      : 'No NULL/VOID orphans remaining'
+                  );
+                }}
+                className="px-2.5 py-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+              >
+                Grab NULL Orphan
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const arbiter = spatialArbiterRef.current;
+                  if (!arbiter) return;
+                  const mirror = arbiter.castDevBoxMirror('0x5A0194');
+                  setActiveMirrors(arbiter.getActiveMirrors());
+                  setAuditEntries(arbiter.scanAll());
+                  setDualityNotice(
+                    `[KIRBY_DEV_ORGANIZATIONAL_BOX_MIRROR] Cast ${mirror.mirrorTokenId} (origin frozen at x=${mirror.frozenOriginBounds.x})`
+                  );
+                }}
+                className="inline-flex items-center justify-center gap-1 px-2.5 py-2 text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                Mirror DEV_BOX
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const arbiter = spatialArbiterRef.current;
+                  if (!arbiter) return;
+                  const res = arbiter.snatchWindow('0x5A0194', false);
+                  setAuditEntries(arbiter.scanAll());
+                  setDualityNotice(res.message);
+                }}
+                className="inline-flex items-center justify-center gap-1 px-2.5 py-2 text-xs font-medium text-amber-800 bg-amber-50 hover:bg-amber-100 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <ShieldAlert className="w-3.5 h-3.5" />
+                Test Snatch Guard
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const arbiter = spatialArbiterRef.current;
+                  if (!arbiter) return;
+                  const summary = arbiter.spitAll();
+                  setActiveMirrors(arbiter.getActiveMirrors());
+                  setAuditEntries(arbiter.scanAll());
+                  setDualityNotice(
+                    `Spit restored ${summary.restoredWindowCount} window(s) & released ${summary.releasedMirrorCount} mirror(s)`
+                  );
+                }}
+                className="px-2.5 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+              >
+                Spit / Rollback
+              </button>
+            </div>
+
+            <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5 text-[11px]">
+              <div className="font-mono text-slate-700 leading-snug break-words">
+                {dualityNotice}
+              </div>
+              <div className="divide-y divide-slate-200/70 pt-1">
+                {auditEntries.map((entry) => (
+                  <div key={entry.target.handle} className="py-1 flex items-center justify-between gap-2">
+                    <span className="truncate text-slate-700" title={entry.target.title}>
+                      <span className="font-mono text-slate-500">{entry.target.handle}</span>{' '}
+                      {entry.target.title}
+                    </span>
+                    <span className="font-mono text-[10px] shrink-0 text-slate-600">
+                      {entry.classifiedRole}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
         </div>
       </aside>
 
@@ -874,6 +998,43 @@ export const SimulatorWorkspace: React.FC = () => {
               </button>
             </div>
           )}
+
+          {/* Active DEV_BOX Interactive Mirror Casts (REL-13) */}
+          {activeMirrors.map((mirror) => (
+            <div
+              key={mirror.mirrorTokenId}
+              style={{
+                left: `${Math.max(16, Math.min(viewport.width - 280, mirror.projectedPrimaryBounds.x))}px`,
+                top: `${mirror.projectedPrimaryBounds.y}px`,
+                width: '264px',
+              }}
+              onClick={(e) => e.stopPropagation()}
+              className="absolute z-15 rounded-xl bg-slate-900/95 border border-cyan-400/60 text-slate-100 shadow-xl p-3 space-y-1.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-mono text-cyan-300">
+                  {mirror.mirrorTokenId} · DEV_BOX MIRROR
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const arbiter = spatialArbiterRef.current;
+                    if (!arbiter) return;
+                    arbiter.releaseMirror(mirror.sourceHandle);
+                    setActiveMirrors(arbiter.getActiveMirrors());
+                    setDualityNotice(`Released mirror ${mirror.mirrorTokenId}; DEV_BOX origin still intact`);
+                  }}
+                  className="text-[10px] font-mono text-slate-400 hover:text-white cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+              <div className="text-xs font-semibold text-white truncate">{mirror.title}</div>
+              <div className="text-[11px] font-mono text-slate-400">
+                Origin frozen @ ({mirror.frozenOriginBounds.x}, {mirror.frozenOriginBounds.y})
+              </div>
+            </div>
+          ))}
 
           {/* Simulated Secondary Display Surface */}
           {snapshot && (
